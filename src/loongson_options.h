@@ -40,6 +40,7 @@ typedef enum {
     OPTION_PAGEFLIP,
     OPTION_ZAPHOD_HEADS,
     OPTION_ATOMIC,
+    OPTION_TEARFREE,
     OPTION_DEBUG,
 } LoongsonOpts;
 

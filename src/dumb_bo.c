@@ -155,6 +155,11 @@ void *dumb_bo_cpu_addr(struct dumb_bo * const bo)
     return bo->ptr;
 }
 
+void *dumb_bo_cpu_addr_ptr(struct dumb_bo * const bo)
+{
+    return &bo->ptr;
+}
+
 uint32_t dumb_bo_handle(struct dumb_bo * const bo)
 {
     return bo->handle;

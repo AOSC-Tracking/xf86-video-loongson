@@ -72,7 +72,6 @@ struct LoongsonRec {
     Bool is_gsgpu;
     Bool is_lsdc;
     Bool is_loongson_drm;
-    Bool is_loongson;
     Bool is_prime_supported;
     Bool has_etnaviv;
 
@@ -110,7 +109,13 @@ struct LoongsonRec {
 
     /* EXA API */
     ExaDriverPtr exaDrvPtr;
+#if HAVE_LIBDRM_GSGPU
+    /* DMA API */
+    void *dma_engine;
 
+    /* TearFree API */
+    void *tearfree_engine;
+#endif
     /* shadow API */
     struct ShadowAPI {
         Bool (*Setup)(ScreenPtr);

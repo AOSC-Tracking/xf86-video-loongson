@@ -63,6 +63,8 @@
 
 #if HAVE_LIBDRM_GSGPU
 #include "gsgpu_bo_helper.h"
+#include "gsgpu_dma.h"
+#include "gsgpu_tearfree.h"
 #endif
 
 static inline uint32_t *formats_ptr(struct drm_format_modifier_blob *blob)
@@ -768,15 +770,12 @@ static Bool drmmode_bo_has_bo(struct DrmModeBO * const pBO)
     return pBO->dumb != NULL;
 }
 
-uint32_t drmmode_bo_get_handle(drmmode_bo *bo)
+uint32_t drmmode_bo_get_handle(drmmode_bo *bo, int index)
 {
 #ifdef GLAMOR_HAS_GBM
     if (bo->gbm)
         return gbm_bo_get_handle(bo->gbm).u32;
 #endif
-
-    if (bo->dumb)
-        return dumb_bo_handle(bo->dumb);
 
 #ifdef HAVE_LIBDRM_GSGPU
     if (bo->gbo)
@@ -785,8 +784,17 @@ uint32_t drmmode_bo_get_handle(drmmode_bo *bo)
          gsgpu_bo_export(bo->gbo, gsgpu_bo_handle_type_kms, &kms_handle);
          return kms_handle;
     }
+
+    if (bo->tbo.front[index])
+    {
+         uint32_t kms_handle;
+         gsgpu_bo_export(bo->tbo.front[index], gsgpu_bo_handle_type_kms, &kms_handle);
+         return kms_handle;
+    }
 #endif
 
+    if (bo->dumb)
+        return dumb_bo_handle(bo->dumb);
     xf86Msg(X_ERROR, "%s: drmmode_bo don't have a valid front bo\n", __func__);
 
     return -1;
@@ -862,9 +870,9 @@ static Bool
 drmmode_SharedPixmapPresent(PixmapPtr ppix, xf86CrtcPtr crtc,
                             drmmode_ptr drmmode)
 {
-    ScreenPtr primary = crtc->randr_crtc->pScreen->current_primary;
+    ScreenPtr master = crtc->randr_crtc->pScreen->current_master;
 
-    if (primary->PresentSharedPixmap(ppix)) {
+    if (master->PresentSharedPixmap(ppix)) {
         /* Success, queue flip to back target */
         if (drmmode_SharedPixmapFlip(ppix, crtc, drmmode))
             return TRUE;
@@ -876,13 +884,13 @@ drmmode_SharedPixmapPresent(PixmapPtr ppix, xf86CrtcPtr crtc,
     }
 
     /* Failed to present, try again on next vblank after damage */
-    if (primary->RequestSharedPixmapNotifyDamage) {
+    if (master->RequestSharedPixmapNotifyDamage) {
         msPixmapPrivPtr ppriv = msGetPixmapPriv(drmmode, ppix);
 
         /* Set flag first in case we are immediately notified */
         ppriv->wait_for_damage = TRUE;
 
-        if (primary->RequestSharedPixmapNotifyDamage(ppix))
+        if (master->RequestSharedPixmapNotifyDamage(ppix))
             return TRUE;
         else
             ppriv->wait_for_damage = FALSE;
@@ -1215,6 +1223,7 @@ Bool drmmode_set_mode_major(xf86CrtcPtr crtc,
                             int y)
 {
     ScrnInfoPtr pScrn = crtc->scrn;
+    ScreenPtr pScreen = xf86ScrnToScreen(pScrn);
     loongsonPtr lsp = loongsonPTR(pScrn);
     xf86CrtcConfigPtr xf86_config = XF86_CRTC_CONFIG_PTR(pScrn);
     drmmode_crtc_private_ptr drmmode_crtc = crtc->driver_private;
@@ -1242,7 +1251,9 @@ Bool drmmode_set_mode_major(xf86CrtcPtr crtc,
         crtc->x = x;
         crtc->y = y;
         crtc->rotation = rotation;
-
+#if HAVE_LIBDRM_GSGPU
+        gsgpu_tearfree_flush(pScreen);
+#endif
         xf86DrvMsg(pScrn->scrnIndex, X_INFO,
                    "%s: mode to be set: %s, pos: (%d, %d), rotation: %s\n",
                    __func__, mode->name, x, y, rotation_to_str(rotation));
@@ -1499,7 +1510,7 @@ static void *drmmode_shadow_allocate(xf86CrtcPtr crtc, int width, int height)
                                      pDrmMode->fd,
                                      width,
                                      height,
-                                     pDrmMode->kbpp);
+                                     pDrmMode->kbpp, FALSE);
 
         if (!pRotateBO)
         {

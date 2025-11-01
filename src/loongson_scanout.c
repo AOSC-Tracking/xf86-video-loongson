@@ -41,6 +41,7 @@
 #ifdef HAVE_LIBDRM_GSGPU
 #include <gsgpu_drm.h>
 #include <gsgpu.h>
+#include "gsgpu_dma.h"
 #endif
 /*
  * Front bo(scanout buffer) create with this function is a dumb,
@@ -51,10 +52,13 @@ LS_CreateFrontBO(ScrnInfoPtr pScrn,
                  int drm_fd,
                  int width,
                  int height,
-                 int bpp)
+                 int bpp,
+                 Bool is_back)
 {
     struct DrmModeBO *pFront;
     struct dumb_bo *dumb;
+    loongsonPtr lsp = loongsonPTR(pScrn);
+    struct drmmode_rec *const pDrmMode = &lsp->drmmode;
 
     pFront = calloc(1, sizeof(struct DrmModeBO));
     if (!pFront)
@@ -76,7 +80,18 @@ LS_CreateFrontBO(ScrnInfoPtr pScrn,
     pFront->width = width;
     pFront->height = height;
     pFront->pitch = dumb_bo_pitch(dumb);
-
+#if HAVE_LIBDRM_GSGPU
+    if (pDrmMode->exa_tear_free && is_back)
+    {
+        if(!gsgpu_dma_engine_create_tbo(xf86ScrnToScreen(pScrn),pFront))
+        {
+            xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                       "%s: create backbuf(%dx%d, bpp=%d) failed\n",
+                       __func__, width, height, bpp);
+            return FALSE;
+        }
+    }
+#endif
     xf86DrvMsg(pScrn->scrnIndex, X_INFO,
                "%s: New Front BO (%dx%d, bpp=%d, pitch=%d) created\n",
                __func__, width, height, bpp, pFront->pitch);
@@ -115,7 +130,29 @@ void LS_FreeFrontBO(ScrnInfoPtr pScrn,
             xf86DrvMsg(pScrn->scrnIndex, X_INFO, "Front Dumb BO get freed\n");
         }
     }
+#if HAVE_LIBDRM_GSGPU
+    if (pFB->tbo.back)
+    {
+        gsgpu_bo_cpu_unmap(pFB->tbo.back);
+        gsgpu_bo_free(pFB->tbo.back);
+        pFB->tbo.back = NULL;
+        pFB->tbo.back_ptr = NULL;
+    }
 
+    if(pFB->tbo.front[0])
+    {
+        gsgpu_bo_cpu_unmap(pFB->tbo.front[0]);
+        gsgpu_bo_free(pFB->tbo.front[0]);
+        pFB->tbo.front[0] = NULL;
+    }
+
+    if(pFB->tbo.front[1])
+    {
+        gsgpu_bo_cpu_unmap(pFB->tbo.front[1]);
+        gsgpu_bo_free(pFB->tbo.front[1]);
+        pFB->tbo.front[1] = NULL;
+    }
+#endif
     free(pFB);
 }
 
@@ -124,13 +161,22 @@ void *LS_MapFrontBO(ScrnInfoPtr pScrn,
                     struct DrmModeBO *pFrontBO)
 {
     int ret;
+    loongsonPtr lsp = loongsonPTR(pScrn);
+    struct drmmode_rec *const pDrmMode = &lsp->drmmode;
 
-    ret = dumb_bo_map(drm_fd, pFrontBO->dumb);
-    if (ret)
+#if HAVE_LIBDRM_GSGPU
+    if (pDrmMode->exa_tear_free && pFrontBO->tbo.back) 
+        gsgpu_bo_cpu_map(pFrontBO->tbo.back, dumb_bo_cpu_addr_ptr(pFrontBO->dumb));
+    else
+#endif
     {
-        xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
-                   "%s: Failed map front BO: %d.\n", __func__, ret);
-        return NULL;
+        ret = dumb_bo_map(pDrmMode->fd, pFrontBO->dumb);
+        if (ret)
+        {
+            xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                       "%s: Failed map front BO: %d.\n", __func__, ret);
+            return NULL;
+        }
     }
 
     return dumb_bo_cpu_addr(pFrontBO->dumb);
@@ -380,7 +426,7 @@ int drmmode_bo_import(drmmode_ptr drmmode, drmmode_bo *bo, uint32_t *fb_id)
     }
 #endif
 
-    kms_handle = drmmode_bo_get_handle(bo);
+    kms_handle = drmmode_bo_get_handle(bo, 0);
     pitch = drmmode_bo_get_pitch(bo);
 
     if (bo->dumb)
@@ -434,6 +480,28 @@ int drmmode_bo_destroy(struct drmmode_rec * const pDrmMode,
         if (ret == 0)
             pBO->dumb = NULL;
     }
+#if HAVE_LIBDRM_GSGPU
+    if (pBO->tbo.back)
+    {
+        gsgpu_bo_cpu_unmap(pBO->tbo.back);
+        gsgpu_bo_free(pBO->tbo.back);
+        pBO->tbo.back = NULL;
+        pBO->tbo.back_ptr = NULL;
+    }
 
+    if (pBO->tbo.front[0])
+    {
+        gsgpu_bo_cpu_unmap(pBO->tbo.front[0]);
+        gsgpu_bo_free(pBO->tbo.front[0]);
+        pBO->tbo.front[0] = NULL;
+    }
+
+    if (pBO->tbo.front[1])
+    {
+        gsgpu_bo_cpu_unmap(pBO->tbo.front[1]);
+        gsgpu_bo_free(pBO->tbo.front[1]);
+        pBO->tbo.front[1] = NULL;
+    }
+#endif
     return 0;
 }

@@ -662,7 +662,7 @@ static Bool can_exchange(ScrnInfoPtr scrn,
 
         /* Don't do pageflipping if CRTCs are rotated. */
 #ifdef GLAMOR_HAS_GBM
-        if (drmmode_crtc->rotate_bo->gbm)
+        if (drmmode_crtc->rotate_bo && drmmode_crtc->rotate_bo->gbm)
             return FALSE;
 #endif
 

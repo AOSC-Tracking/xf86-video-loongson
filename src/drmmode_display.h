@@ -108,6 +108,7 @@ struct drmmode_rec {
     Bool shadow_enable;
     Bool shadow_present;
 
+    Bool exa_tear_free;
     /** Is Option "PageFlip" enabled? */
     Bool pageflip;
     void *shadow_fb;

@@ -322,12 +322,19 @@ Bool try_enable_exa(ScrnInfoPtr pScrn)
             pDrmMode->exa_shadow_enabled = xf86ReturnOptValBool(
                     pDrmMode->Options, OPTION_SHADOW_FB, FALSE);
 
+            pDrmMode->exa_tear_free = FALSE;
             xf86DrvMsg(pScrn->scrnIndex, X_CONFIG,
                        "EXA enabled, acceleraton method: %s\n", pExaType2D);
 
-            if (pDrmMode->exa_shadow_enabled)
-                xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ShadowFB on EXA enabled\n");
-
+            if (pDrmMode->exa_shadow_enabled && 
+                pDrmMode->exa_acc_type == EXA_ACCEL_TYPE_GSGPU &&
+                !xf86ReturnOptValBool(pDrmMode->Options, OPTION_PAGEFLIP, TRUE))
+            {
+                pDrmMode->exa_tear_free = xf86ReturnOptValBool(
+                    pDrmMode->Options, OPTION_TEARFREE, FALSE);
+                xf86DrvMsg(pScrn->scrnIndex, X_CONFIG, "ShadowFB on EXA enabled and TearFree: %s\n",
+                    pDrmMode->exa_tear_free ? "ON" : "OFF");
+            }
             pDrmMode->exa_enabled = TRUE;
             return TRUE;
         }

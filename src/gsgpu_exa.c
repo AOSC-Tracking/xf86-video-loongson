@@ -706,12 +706,6 @@ static void gsgpu_exa_destroy_pixmap(ScreenPtr pScreen, void *driverPriv)
     if (!pPriv)
         return;
 
-    if (pPriv->fd > 0)
-    {
-        close(pPriv->fd);
-        pPriv->fd = 0;
-    }
-
     if (pPriv->bo)
     {
         return LS_DestroyDumbPixmap(pScreen, driverPriv);

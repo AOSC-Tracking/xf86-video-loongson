@@ -138,6 +138,10 @@ loongson_drv_la_SOURCES += \
 	 gsgpu_exa.h \
 	 gsgpu_bo_helper.c \
 	 gsgpu_bo_helper.h \
+	 gsgpu_dma.c \
+	 gsgpu_dma.h \
+	 gsgpu_tearfree.c \
+	 gsgpu_tearfree.h \
 	 $(NULL)
 endif
 

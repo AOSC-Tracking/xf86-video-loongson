@@ -13,7 +13,9 @@
 #include "loongson_options.h"
 #include "drmmode_display.h"
 #include "drmmode_output.h"
-
+#if HAVE_LIBDRM_GSGPU
+#include "gsgpu_tearfree.h"
+#endif
 
 static int subpixel_conv_table[7] = {
     0,
@@ -228,14 +230,16 @@ static void drmmode_output_dpms(xf86OutputPtr output, int mode)
     drmmode_ptr drmmode = drmmode_output->drmmode;
     xf86CrtcPtr crtc = output->crtc;
     drmModeConnectorPtr koutput = drmmode_output->mode_output;
-
+    ScreenPtr pScreen = xf86ScrnToScreen(output->scrn);
     if (!koutput)
         return;
 
     /* XXX Check if DPMS mode is already the right one */
 
     drmmode_output->dpms = mode;
-
+#if HAVE_LIBDRM_GSGPU
+    gsgpu_tearfree_flush(pScreen);
+#endif
     if (lsp->atomic_modeset)
     {
         if (mode != DPMSModeOn && !lsp->pending_modeset)

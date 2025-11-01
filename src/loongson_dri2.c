@@ -559,7 +559,7 @@ static Bool can_exchange(ScrnInfoPtr scrn, DrawablePtr draw,
 
         /* Don't do pageflipping if CRTCs are rotated. */
 #ifdef GLAMOR_HAS_GBM
-        if (drmmode_crtc->rotate_bo->gbm)
+        if (drmmode_crtc->rotate_bo && drmmode_crtc->rotate_bo->gbm)
             return FALSE;
 #endif
 
@@ -1111,7 +1111,9 @@ Bool loongson_dri2_screen_init(ScreenPtr pScreen)
     /* Ask Glamor to obtain the DRI driver name via EGL_MESA_query_driver, */
     if (pGlamor->egl_get_driver_name)
     {
-        driver_names[0] = pGlamor->egl_get_driver_name(pScreen);
+        const char *name = pGlamor->egl_get_driver_name(pScreen);
+        if(name != NULL)
+            driver_names[0] = name;
     }
     else
     {

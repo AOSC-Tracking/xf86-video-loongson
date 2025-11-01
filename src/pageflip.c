@@ -267,7 +267,7 @@ Bool ms_do_pageflip(ScreenPtr pScreen,
     loongsonPtr lsp = loongsonPTR(pScrn);
     struct drmmode_rec * const pDrmMode = &lsp->drmmode;
     xf86CrtcConfigPtr config = XF86_CRTC_CONFIG_PTR(pScrn);
-    struct DrmModeBO front_bo_tmp;
+    struct DrmModeBO front_bo_tmp = {0};
     struct DrmModeBO *new_front_bo = &front_bo_tmp;
     uint32_t flags;
     int i;

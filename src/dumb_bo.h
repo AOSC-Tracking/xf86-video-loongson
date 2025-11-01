@@ -43,6 +43,7 @@ uint32_t dumb_bo_pitch(struct dumb_bo * const bo);
 uint32_t dumb_bo_handle(struct dumb_bo * const bo);
 uint32_t dumb_bo_size(struct dumb_bo * const bo);
 void *dumb_bo_cpu_addr(struct dumb_bo * const bo);
+void *dumb_bo_cpu_addr_ptr(struct dumb_bo * const bo);
 
 struct dumb_bo *dumb_get_bo_from_fd(int fd, int handle, int pitch, int size);
 

@@ -38,6 +38,9 @@
 #include "drmmode_display.h"
 #include "loongson_entity.h"
 #include "loongson_debug.h"
+#if HAVE_LIBDRM_GSGPU
+#include "gsgpu_tearfree.h"
+#endif
 
 /**
  * Tracking for outstanding events queued to the kernel.
@@ -563,6 +566,7 @@ Bool ms_vblank_screen_init(ScreenPtr pScreen)
 {
     ScrnInfoPtr pScrn = xf86ScreenToScrn(pScreen);
     loongsonPtr lsp = loongsonPTR(pScrn);
+    struct drmmode_rec *const pDrmMode = &lsp->drmmode;
 
     xorg_list_init(&ls_drm_queue);
 
@@ -570,7 +574,10 @@ Bool ms_vblank_screen_init(ScreenPtr pScreen)
     lsp->event_context.vblank_handler = ls_vblank_handler;
     lsp->event_context.page_flip_handler = ls_pageflip_handler;
     lsp->event_context.sequence_handler = ls_sequence_handler_64bit;
-
+#if HAVE_LIBDRM_GSGPU
+    if (pDrmMode->exa_tear_free)
+        gsgpu_tearfree_init(pScreen);
+#endif
     /* We need to re-register the DRM fd for the synchronisation
      * feedback on every server generation, so perform the
      * registration within ScreenInit and not PreInit.
@@ -599,8 +606,13 @@ void ms_vblank_close_screen(ScreenPtr pScreen)
 {
     ScrnInfoPtr pScrn = xf86ScreenToScrn(pScreen);
     loongsonPtr lsp = loongsonPTR(pScrn);
+    struct drmmode_rec *const pDrmMode = &lsp->drmmode;
 
     ls_abort_scrn(pScrn);
+#if HAVE_LIBDRM_GSGPU
+    if (pDrmMode->exa_tear_free)
+        gsgpu_tearfree_deinit(pScreen);
+#endif
 
     if ((serverGeneration == LS_EntityGetFd_wakeup(pScrn)) &&
         (0 == LS_EntityDecRef_weakeup(pScrn)))

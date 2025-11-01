@@ -33,7 +33,8 @@ LS_CreateFrontBO(ScrnInfoPtr pScrn,
                  int drm_fd,
                  int width,
                  int height,
-                 int bpp);
+                 int bpp,
+                 Bool is_back);
 
 void *LS_MapFrontBO(ScrnInfoPtr pScrn,
                     int drm_fd,
@@ -61,7 +62,7 @@ int drmmode_bo_import(drmmode_ptr drmmode,
                       uint32_t *fb_id);
 
 uint32_t drmmode_bo_get_pitch(drmmode_bo *bo);
-uint32_t drmmode_bo_get_handle(drmmode_bo *bo);
+uint32_t drmmode_bo_get_handle(drmmode_bo *bo, int index);
 void *drmmode_bo_get_cpu_addr(drmmode_bo *bo);
 
 int drmmode_bo_destroy(drmmode_ptr drmmode, drmmode_bo *bo);

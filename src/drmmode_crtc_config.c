@@ -40,6 +40,9 @@
 #include "drmmode_crtc_config.h"
 #include "loongson_buffer.h"
 #include "loongson_pixmap.h"
+#if HAVE_LIBDRM_GSGPU
+#include "gsgpu_dma.h"
+#endif
 
 static void drmmode_clear_pixmap(PixmapPtr pPixmap)
 {
@@ -140,7 +143,8 @@ Bool drmmode_xf86crtc_resize(ScrnInfoPtr pScrn, int width, int height)
                                        lsp->fd,
                                        width,
                                        height,
-                                       pDrmMode->kbpp);
+                                       pDrmMode->kbpp,
+                                       TRUE);
         if (!pNewFrontBO)
         {
             xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
@@ -157,7 +161,7 @@ Bool drmmode_xf86crtc_resize(ScrnInfoPtr pScrn, int width, int height)
 
         xf86DrvMsg(pScrn->scrnIndex, X_INFO,
                    "%s: New Dumb BO(handle=%u) of the Front BO\n",
-                   __func__, drmmode_bo_get_handle(pNewFrontBO));
+                   __func__, drmmode_bo_get_handle(pNewFrontBO, 0));
     }
 
     if (pDrmMode->shadow_enable || pDrmMode->exa_shadow_enabled)
@@ -224,7 +228,10 @@ Bool drmmode_xf86crtc_resize(ScrnInfoPtr pScrn, int width, int height)
 
         xf86Msg(X_INFO, "\n");
     }
-
+#if HAVE_LIBDRM_GSGPU
+    if (pDrmMode->exa_tear_free)
+        gsgpu_dma_engine_destory_tbo(pScreen, pOldFront);
+#endif
     if (old_fb_id)
     {
         LS_FreeFrontBO(pScrn, pDrmMode->fd, old_fb_id, pOldFront);
@@ -234,7 +241,10 @@ Bool drmmode_xf86crtc_resize(ScrnInfoPtr pScrn, int width, int height)
                    "%s: Old FB(%dx%d, pitch=%d, id=%u) destroyed\n",
                    __func__, old_width, old_height, old_pitch, old_fb_id);
     }
-
+#if HAVE_LIBDRM_GSGPU
+    if (pDrmMode->exa_tear_free)
+        gsgpu_dma_engine_update(pScreen);
+#endif
     return TRUE;
 
  fail:

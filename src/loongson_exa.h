@@ -65,13 +65,23 @@ struct ms_exa_prepare_args {
         Bool reflect_y;
     } composite;
 };
-
+#if HAVE_LIBDRM_GSGPU
+struct tearfree_bo {
+    void *back_ptr;
+    struct gsgpu_bo *back;
+    void *front_ptr[2];
+    struct gsgpu_bo *front[2];
+};
+#endif
 struct DrmModeBO {
     uint32_t width;
     uint32_t height;
     uint32_t pitch;
     struct dumb_bo *dumb;
     struct gsgpu_bo *gbo;
+#if HAVE_LIBDRM_GSGPU
+    struct tearfree_bo tbo;
+#endif
 #ifdef GLAMOR_HAS_GBM
     Bool used_modifiers;
     struct gbm_bo *gbm;
